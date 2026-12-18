@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Gestures on the iOS simulator, positions in POINTS (as read on screen.py images).
 #   gesture.sh tap X Y | long-press X Y | swipe X1 Y1 X2 Y2 | scroll down|up
-#   gesture.sh back (left-edge swipe) | dismiss-sheet | enter | home | open | relaunch | url URL
+#   gesture.sh back (left-edge swipe) | dismiss-sheet | enter | home | open | relaunch
 set -euo pipefail
 : "${UDID:?UDID missing}" "${APP_ID:?APP_ID missing}"
 size() {
@@ -23,7 +23,6 @@ case "${1:-}" in
   home) axe button home --udid "$UDID" ;;
   open) xcrun simctl launch "$UDID" "$APP_ID" >/dev/null ;;
   relaunch) xcrun simctl terminate "$UDID" "$APP_ID" >/dev/null 2>&1 || true; sleep 1; xcrun simctl launch "$UDID" "$APP_ID" >/dev/null; sleep 5 ;;
-  url) xcrun simctl openurl "$UDID" "$2" ;;
   *) echo "unknown gesture: ${1:-}"; exit 2 ;;
 esac
 sleep 1

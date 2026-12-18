@@ -99,7 +99,6 @@ jobs:
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           PERSONA: ${{ matrix.persona }}
           DEVICE: ${{ matrix.device }}
           FONT_SCALE: ${{ matrix.font_scale }}
@@ -121,15 +120,17 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -dns-server 127.0.0.1
           script: bash scripts/android/run_agent.sh
-      - name: Encrypt results
-        if: always()
-        run: |
-          git -c core.hooksPath=/dev/null -c core.fsmonitor=false checkout -- scripts results_public.pem   # lo que haya tocado el agente no se ejecuta
-          rm -rf results.enc   # solo sale lo que se cifra acá
-          bash scripts/encrypt_results.sh "${{ matrix.persona }}"
+      # Después del agente no se usa nada de su carpeta: las herramientas salen de una copia nueva del repo.
       - name: Informe cifrado al registro
         if: always()
-        run: bash scripts/informe_al_log.sh "${{ matrix.persona }}"
+        env: { GIT_CONFIG_GLOBAL: /dev/null, GIT_CONFIG_NOSYSTEM: "1", BASH_ENV: "", PERSONA: "${{ matrix.persona }}" }
+        run: |
+          C=$(mktemp -d)/limpio
+          git init -q "$C" && git -C "$C" fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA" && git -C "$C" checkout -q FETCH_HEAD
+          mkdir -p results && mv results "$C/results" && cd "$C"
+          python3 -I scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || true
+          bash scripts/encrypt_results.sh "$PERSONA"
+          bash scripts/informe_al_log.sh "$PERSONA"
 
   ios:
     needs: plan
@@ -194,7 +195,6 @@ jobs:
       - name: Agent
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           PERSONA: ${{ matrix.persona }}
           TEXT_SIZE: ${{ matrix.text_size }}
           THEME: ${{ matrix.theme }}
@@ -206,13 +206,15 @@ jobs:
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
           RECORD_VIDEO: "false"
         run: bash scripts/ios/run_agent.sh
-      - name: Encrypt results
-        if: always()
-        run: |
-          git -c core.hooksPath=/dev/null -c core.fsmonitor=false checkout -- scripts results_public.pem   # lo que haya tocado el agente no se ejecuta
-          rm -rf results.enc   # solo sale lo que se cifra acá
-          bash scripts/encrypt_results.sh "${{ matrix.persona }}"
+      # Después del agente no se usa nada de su carpeta: las herramientas salen de una copia nueva del repo.
       - name: Informe cifrado al registro
         if: always()
-        run: bash scripts/informe_al_log.sh "${{ matrix.persona }}"
+        env: { GIT_CONFIG_GLOBAL: /dev/null, GIT_CONFIG_NOSYSTEM: "1", BASH_ENV: "", PERSONA: "${{ matrix.persona }}" }
+        run: |
+          C=$(mktemp -d)/limpio
+          git init -q "$C" && git -C "$C" fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA" && git -C "$C" checkout -q FETCH_HEAD
+          mkdir -p results && mv results "$C/results" && cd "$C"
+          python3 -I scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || true
+          bash scripts/encrypt_results.sh "$PERSONA"
+          bash scripts/informe_al_log.sh "$PERSONA"
 
